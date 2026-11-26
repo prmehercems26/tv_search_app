@@ -1,18 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Star, ArrowLeft, Tv, Users, Clapperboard, Calendar, Clock, MonitorPlay, X, Trophy, Flame, Sparkles, Heart, Plus, List as ListIcon, Share2, ChevronDown, ChevronUp } from 'lucide-react';
+import DOMPurify from 'dompurify';
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, addDoc, updateDoc } from 'firebase/firestore';
 
 // --- Firebase Setup ---
-const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+const appId = firebaseConfig.appId;
 
 // --- API Helpers ---
 const API_BASE = 'https://api.tvmaze.com';
+const sanitizeHtml = (html) => DOMPurify.sanitize(html);
 
 const fetchSearchResults = async (query) => {
   const res = await fetch(`${API_BASE}/search/shows?q=${encodeURIComponent(query)}`);
@@ -178,7 +187,7 @@ const SeasonAccordion = ({ season, episodes }) => {
                   </div>
                   <div 
                     className="text-sm text-gray-500 line-clamp-2 mt-1 leading-snug"
-                    dangerouslySetInnerHTML={{ __html: ep.summary || 'No summary available.' }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(ep.summary || 'No summary available.') }}
                   />
                 </div>
               </div>
@@ -251,9 +260,10 @@ const ShowDetails = ({ showId, onBack, onShowSelect, onActorSelect, user, myList
     const listId = e.target.value;
     if (!listId) return;
     const targetList = sharedListsData.find(l => l.id === listId);
-    if (targetList && !targetList.shows.some(s => s.id === show.id)) {
+    const listShows = targetList?.shows || [];
+    if (targetList && !listShows.some(s => s.id === show.id) && listShows.length < 100) {
        const listRef = doc(db, 'artifacts', appId, 'public', 'data', 'sharedLists', listId);
-       await updateDoc(listRef, { shows: [...targetList.shows, show] });
+       await updateDoc(listRef, { shows: [...listShows, show] });
     }
     e.target.value = ""; 
   };
@@ -326,7 +336,7 @@ const ShowDetails = ({ showId, onBack, onShowSelect, onActorSelect, user, myList
 
             <div 
               className="prose prose-invert prose-lg max-w-none text-gray-400 leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: show.summary || "No summary available." }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(show.summary || "No summary available.") }}
             />
             
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -353,13 +363,18 @@ const ShowDetails = ({ showId, onBack, onShowSelect, onActorSelect, user, myList
                   >
                     <option value="" disabled>Add to Shared List...</option>
                     {sharedListsData.map(list => (
-                      <option key={list.id} value={list.id}>{list.name}</option>
+                      <option key={list.id} value={list.id} disabled={(list.shows?.length || 0) >= 100}>
+                        {list.name}{(list.shows?.length || 0) >= 100 ? ' (Full)' : ''}
+                      </option>
                     ))}
                   </select>
                   <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-400">
                     <Share2 className="w-4 h-4" />
                   </div>
                 </div>
+              )}
+              {sharedListsData.some(list => (list.shows?.length || 0) >= 100) && (
+                <p className="text-xs text-gray-500">Shared lists are limited to 100 shows.</p>
               )}
             </div>
           </div>
@@ -435,7 +450,10 @@ const ShowDetails = ({ showId, onBack, onShowSelect, onActorSelect, user, myList
                       <Trophy className="w-10 h-10" />
                    </div>
                 </div>
-                <h3 className="text-2xl font-bold text-center text-gray-100 mb-8">Recognitions & Awards</h3>
+                <h3 className="text-2xl font-bold text-center text-gray-100 mb-2">Illustrative Recognition</h3>
+                <p className="text-center text-sm text-gray-500 mb-8">
+                  Generated from rating and genre; these are not verified awards.
+                </p>
                 <ul className="space-y-4">
                   {awards.map((award, idx) => (
                     <li key={idx} className="flex items-center p-4 bg-gray-900/50 rounded-xl border border-gray-800 text-gray-300">
@@ -551,7 +569,7 @@ const ActorDetails = ({ actorId, onBack, onShowSelect, user, myListShows = [], s
             {actor.summary && (
               <div 
                 className="prose prose-invert prose-sm md:prose-base max-w-none text-gray-400 leading-relaxed text-left"
-                dangerouslySetInnerHTML={{ __html: actor.summary }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(actor.summary || '') }}
               />
             )}
           </div>
@@ -658,6 +676,7 @@ const SharedListsTab = ({ sharedLists, user, onShowSelect, myListShows = [], onT
               <input
                 type="text"
                 placeholder="New list name..."
+                maxLength={100}
                 value={newListName}
                 onChange={(e) => setNewListName(e.target.value)}
                 className="flex-grow bg-[#161b22] text-sm text-gray-100 placeholder-gray-500 border border-gray-700 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
@@ -697,12 +716,14 @@ const SharedListsTab = ({ sharedLists, user, onShowSelect, myListShows = [], onT
                       <ListIcon className="w-6 h-6 mr-3 text-emerald-400" />
                       {activeList.name}
                     </h3>
-                    <button 
-                      onClick={() => handleRemoveList(activeList.id)}
-                      className="text-red-400 hover:text-red-300 hover:bg-red-900/20 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border border-transparent hover:border-red-900/50"
-                    >
-                      Delete List
-                    </button>
+                    {user?.uid === activeList.createdBy && (
+                      <button
+                        onClick={() => handleRemoveList(activeList.id)}
+                        className="text-red-400 hover:text-red-300 hover:bg-red-900/20 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border border-transparent hover:border-red-900/50"
+                      >
+                        Delete List
+                      </button>
+                    )}
                   </div>
 
                   {(!activeList.shows || activeList.shows.length === 0) ? (
@@ -774,11 +795,7 @@ export default function App() {
   useEffect(() => {
     const initAuth = async () => {
       try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
+        await signInAnonymously(auth);
       } catch (err) {
         console.error("Auth error:", err);
       }

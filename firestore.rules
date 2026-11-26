@@ -1,0 +1,51 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /artifacts/{appId}/users/{userId}/myList/{showId} {
+      allow read, create, update, delete: if signedIn()
+        && request.auth.uid == userId;
+    }
+
+    match /artifacts/{appId}/public/data/sharedLists/{listId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'name', 'shows', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'shows', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.shows is list
+        && request.resource.data.shows.size() == 0
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is string;
+
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'name', 'shows', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'shows', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['shows'])
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.shows is list
+        && request.resource.data.shows.size() <= 100;
+
+      allow delete: if signedIn()
+        && request.auth.uid == resource.data.createdBy;
+    }
+  }
+}

@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Star, ArrowLeft, Tv, Users, Clapperboard, Calendar, Clock, MonitorPlay, ChevronRight, X } from 'lucide-react';
+import DOMPurify from 'dompurify';
 
 // --- API Helpers ---
 const API_BASE = 'https://api.tvmaze.com';
+const sanitizeHtml = (html) => DOMPurify.sanitize(html);
 
 const fetchSearchResults = async (query) => {
   const res = await fetch(`${API_BASE}/search/shows?q=${encodeURIComponent(query)}`);
@@ -193,7 +195,7 @@ const ShowDetails = ({ showId, onBack, onShowSelect }) => {
 
             <div 
               className="prose prose-blue prose-lg max-w-none text-slate-600"
-              dangerouslySetInnerHTML={{ __html: show.summary || "No summary available." }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(show.summary || "No summary available.") }}
             />
             
             {show.officialSite && (
