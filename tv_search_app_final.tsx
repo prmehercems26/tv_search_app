@@ -14,9 +14,16 @@ const firebaseConfig = {
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+// Firebase is optional: TVmaze browsing works without it. Watchlists are only
+// enabled when real (non-placeholder) configuration values are supplied.
+const isFirebaseConfigured = ['apiKey', 'projectId', 'appId'].every(
+  (key) => typeof firebaseConfig[key] === 'string'
+    && firebaseConfig[key].trim() !== ''
+    && !firebaseConfig[key].startsWith('replace-')
+);
+const app = isFirebaseConfigured ? initializeApp(firebaseConfig) : null;
+const auth = app ? getAuth(app) : null;
+const db = app ? getFirestore(app) : null;
 const appId = firebaseConfig.appId;
 
 // --- API Helpers ---
@@ -793,6 +800,7 @@ export default function App() {
 
   // Auth Init
   useEffect(() => {
+    if (!auth) return;
     const initAuth = async () => {
       try {
         await signInAnonymously(auth);
@@ -928,6 +936,12 @@ export default function App() {
           </form>
         </div>
       </header>
+
+      {!isFirebaseConfigured && (
+        <div className="bg-amber-900/20 border-b border-amber-900/40 text-amber-300 text-sm text-center px-4 py-2">
+          Firebase is not configured, so My List and Shared Lists are disabled. Browsing and search still work. See the README to enable watchlists.
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="min-h-[calc(100vh-80px)] pb-12">

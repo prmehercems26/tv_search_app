@@ -4,6 +4,15 @@ My TV List is a React interface for discovering television shows with the
 [TVmaze API](https://www.tvmaze.com/api). The TVmaze project is the only project
 documented in this repository.
 
+> Part of an Applied AI individual submission. The other two projects are
+> [Momentum Dash replica](https://github.com/prmehercems26/momentum-extension) and
+> [Books to Scrape](https://github.com/prmehercems26/my_scraper_project).
+
+![My TV List home page with TVmaze shows](docs/screenshot-home.png)
+
+*Screenshot of the running app without Firebase configured: browsing and search
+work, and a banner explains that watchlists are disabled.*
+
 ## Purpose
 
 The app lets people search for shows and browse show details, episodes, cast,
@@ -51,10 +60,21 @@ information in shared lists.
 ### Requirements
 
 - Node.js 20 or later and npm
-- A Firebase project with the Authentication Anonymous provider enabled and
-  Cloud Firestore created
+- Optional: a Firebase project with the Authentication Anonymous provider
+  enabled and Cloud Firestore created (needed only for **My List** and
+  **Shared Lists**)
 
-### Install and configure
+### Quick start (TVmaze features only)
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. Without a `.env.local` file the app runs in
+browse-only mode: search, show details, episodes, cast and actor pages all work.
+
+### Full setup (with Firebase watchlists)
 
 1. Install the pinned JavaScript dependencies:
 
@@ -95,38 +115,53 @@ run `npm run preview`.
 
 ## Learning
 
-This implementation combines several TVmaze endpoints: search responses
-contain a `show` object, show details can embed episodes and cast, and actor
-credits embed their associated shows. The interface handles those different
-response shapes and groups episodes by season. A useful challenge to discuss
-from this project is coordinating asynchronous API requests with loading and
-error states while keeping detail pages in sync with the selected show or
-actor. The implementation uses selected-item state, `useEffect`, and explicit
-loading/error handling around API requests to address that challenge. This is
-an implementation-based reflection; personalize it if your own learning
-experience differed.
+- **Different response shapes from one API.** Search returns a list of
+  `{ score, show }` wrappers, `/shows/{id}?embed[]=episodes&embed[]=cast` nests
+  data under `_embedded`, and actor credits embed the show inside each credit.
+  Normalising these into one `show` shape let the same `ShowCard` component be
+  reused on the home page, search results, actor pages and watchlists.
+- **Async state.** Each detail page fetches its own data in `useEffect` keyed on
+  the selected show or actor ID, with explicit loading and error states, so
+  moving quickly between shows does not leave stale data on screen.
+- **Untrusted HTML.** TVmaze summaries contain HTML. Rendering them with
+  `dangerouslySetInnerHTML` directly would trust a third party's markup, so the
+  audit led me to sanitise every summary with DOMPurify first.
+- **Challenge: the app was blank without Firebase.** When I tested the
+  setup as a new visitor would (cloning, `npm ci`, `npm run dev` without a
+  `.env.local`), the page was completely white. Firebase's `getAuth()` threw
+  `auth/invalid-api-key` at module load, which stopped React from rendering at
+  all, even though the TVmaze features don't need Firebase. I fixed it by
+  checking whether real configuration is present, initialising Firebase only
+  in that case, and showing a banner that watchlists are disabled. Lesson: an
+  optional dependency should fail softly, and setup instructions should be
+  tested from a clean clone.
 
 ## Limitations and assistance
 
 - Trending and recommended sections are not based on trend or personalization
-  data; the awards panel is mock/illustrative and must not be treated as
-  factual awards information.
-- Firebase configuration and deployment of Firestore rules must be supplied by
-  the person deploying the app. Shared lists are available to all anonymous
-  authenticated users, who may add/remove shows; only their creator may delete
-  them. Cloud persistence and deployed permissions cannot be verified from
-  this repository alone.
-- The repository does not yet include a genuine screenshot or short
-  demonstration. The product-description PDF is not a substitute for one;
-  capture the running app and add the evidence before submission.
-- AI assistance: GitHub Copilot assisted with code development and publication
-  preparation. The repository does not identify copied tutorial code; disclose
-  any tutorials or external code you used that are not evident from the
-  project files.
+  data: they are the first 24 shows from `/shows`. The awards panel is
+  illustrative only and must not be treated as factual awards information.
+- `My TV List - Product Description.pdf` is a marketing-style product
+  description written before the final build. Some of its claims, such as
+  rails "powered by live telemetry" and highlighted awards, describe the
+  intended product, not this implementation; the behaviour documented in this
+  README is the accurate one.
+- Watchlists need your own Firebase project and deployed `firestore.rules`.
+  Shared lists are open to all anonymous signed-in users, who can add or
+  remove shows; only the creator can delete a list. Cloud persistence was not
+  re-tested against a live Firebase project in the final audit.
+- No automated tests. The production bundle is a single ~200 kB (gzip) chunk;
+  code-splitting was not attempted.
+- AI assistance: GitHub Copilot assisted with code development and the first
+  publication audit; Claude (Anthropic) assisted with the second audit, the
+  browse-only fix, and documentation edits. Data from the
+  [TVmaze API](https://www.tvmaze.com/api) (CC BY-SA); icons from
+  [lucide-react](https://lucide.dev/).
 
 ## Files
 
 - `tv_search_app_final.tsx` — current TVmaze app
 - `tv_search_app.tsx` — earlier app version retained for reference
 - `My TV List - Product Description.pdf` — product description
+- `docs/screenshot-home.png` — screenshot of the running app
 - `AUDIT.md` — publication audit scoped to this TVmaze project
