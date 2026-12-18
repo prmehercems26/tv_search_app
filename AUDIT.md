@@ -67,7 +67,8 @@ findings were reviewed before any change.
   locally and ignored; local `main` matched `origin/main`).
 - Credential-pattern search over the **full Git history** (`git log -p --all`)
   for Google/Firebase API keys, GitHub tokens, private keys and service-account
-  files: no matches. Commit author emails are GitHub `noreply` addresses.
+  files: no matches.
+- Commit metadata: commits use the author's university email address.
 - Reproduced the README setup as a new visitor: `npm ci`, `npm run dev`
   **without** a `.env.local`, then loaded the app in a browser.
 - Re-ran `npm audit` and `npm run build`.
@@ -84,6 +85,7 @@ findings were reviewed before any change.
 | `README.md` | No screenshot (carried over from round 1). | Confirmed | Yes | Added `docs/screenshot-home.png`, captured from the running app. |
 | `My TV List - Product Description.pdf` | Describes features the app does not have (rails "powered by live telemetry", highlighted awards). | Possible concern: could overstate the work | Yes: disclose | README states that the PDF is the intended product and the README describes actual behaviour. PDF unchanged. |
 | `README.md` | No links to the other two submission repositories; second AI tool not disclosed. | Improvement | Yes | Added both. |
+| Git commit metadata | Commits record the author's university email address, which is publicly visible in the history. | Possible concern (personal data) | No: it is the author's institutional address on their own coursework, and removing it would mean rewriting published history | Left unchanged; recorded here. A GitHub `noreply` address can be used for future commits. |
 | Build | Single JS chunk > 500 kB (≈200 kB gzip). | Possible concern (performance) | No: does not affect correctness at this scale | Recorded as a limitation. |
 
 ### Re-check after fixes
