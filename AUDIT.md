@@ -42,7 +42,9 @@ or sensitive value; external Firebase settings and future changes were not
 reviewed. If a secret is found, rotate it and remove it from Git history before
 public submission.
 
-### Remaining limitations / not verified
+### Remaining limitations / not verified (round 1)
+
+The screenshot, browser test and learning items below were resolved in round 2.
 
 - The app was not launched in a browser. The production bundle built
   successfully, with Vite warning that the minified JavaScript chunk exceeds
