@@ -115,26 +115,56 @@ run `npm run preview`.
 
 ## Learning
 
-- **Different response shapes from one API.** Search returns a list of
-  `{ score, show }` wrappers, `/shows/{id}?embed[]=episodes&embed[]=cast` nests
-  data under `_embedded`, and actor credits embed the show inside each credit.
-  Normalising these into one `show` shape let the same `ShowCard` component be
-  reused on the home page, search results, actor pages and watchlists.
-- **Async state.** Each detail page fetches its own data in `useEffect` keyed on
-  the selected show or actor ID, with explicit loading and error states, so
-  moving quickly between shows does not leave stale data on screen.
-- **Untrusted HTML.** TVmaze summaries contain HTML. Rendering them with
-  `dangerouslySetInnerHTML` directly would trust a third party's markup, so the
-  audit led me to sanitise every summary with DOMPurify first.
-- **Challenge: the app was blank without Firebase.** When I tested the
-  setup as a new visitor would (cloning, `npm ci`, `npm run dev` without a
-  `.env.local`), the page was completely white. Firebase's `getAuth()` threw
-  `auth/invalid-api-key` at module load, which stopped React from rendering at
-  all, even though the TVmaze features don't need Firebase. I fixed it by
-  checking whether real configuration is present, initialising Firebase only
-  in that case, and showing a banner that watchlists are disabled. Lesson: an
-  optional dependency should fail softly, and setup instructions should be
-  tested from a clean clone.
+### What I learned
+
+- **How APIs work, and how they are secured.** An API is a set of URLs that a
+  program can call to get structured data instead of a web page. TVmaze is a
+  public API: it needs no key at all and limits how often each user can call it.
+  Services that hold private data rely on keys instead. A *publishable* (public)
+  key, such as a Firebase web config or a Supabase anon key, only identifies the
+  project and is safe in browser code. The real protection comes from sign-in and
+  security rules on the server (here, `firestore.rules`). A *secret* key, such as
+  a service-role key, gives full access and must never be in a public app or
+  repository.
+- **API requests follow a small set of standard methods.** Most web APIs work
+  over HTTP using a few methods: **GET** to read data, **POST** to create it,
+  **PUT/PATCH** to update it and **DELETE** to remove it. This app only uses GET
+  with TVmaze, while the watchlists create, update and delete records in
+  Firestore. A large share of web traffic follows this request-and-response
+  pattern, though not all of it (live connections and video streaming, for
+  example, work differently).
+- **Why JSON matters.** TVmaze returns JSON, so the app can read fields like
+  name, rating, image and summary directly and turn them into show cards and
+  detail pages.
+- **Using the TVmaze API efficiently.** TVmaze lets one request include related
+  data. A single call to `/shows/{id}?embed[]=episodes&embed[]=cast` returns
+  the show, all its episodes and its cast, instead of three separate calls.
+  Fewer calls make pages faster and keep the app within the rate limit.
+- **Turning raw API data into a well-presented app.** The same data becomes far
+  more useful when it is organised: home rails, search, episodes grouped by
+  season, cast pages and watchlists. The same approach works for any of the
+  thousands of public APIs available.
+- **Storing API data to avoid repeated calls.** When a show is added to **My
+  List**, its details are saved in Firestore, so the list loads from the
+  database without asking TVmaze again. This is the same lesson as the Books to
+  Scrape project: storing data once makes it reusable and reduces calls to an
+  outside source. Browsing and search results are still fetched live and not
+  cached, which I list as a limitation.
+- **Managing a repository with an AI agent.** I used coding assistants to audit
+  the repository, fix the issues they found and commit the changes. This made it
+  clear that an assistant's work still needs to be reviewed. For example, in the
+  Momentum project the first round of fixes had been made on a separate branch
+  and never merged into `main`, so GitHub did not show them until I checked.
+
+### Challenge and how I approached it
+
+When the setup was tested the way a new visitor would follow it (clone, install,
+run without Firebase settings), the app showed a completely blank page. Firebase
+crashed on startup without its configuration, and that stopped the whole page
+from loading, even though browsing TV shows does not need Firebase. The fix was
+to start Firebase only when real settings are present and otherwise show a
+banner saying that watchlists are off. The lesson: an optional feature should
+fail gently, and setup instructions should always be tested from a fresh copy.
 
 ## Limitations and assistance
 
@@ -150,6 +180,9 @@ run `npm run preview`.
   Shared lists are open to all anonymous signed-in users, who can add or
   remove shows; only the creator can delete a list. Cloud persistence was not
   re-tested against a live Firebase project in the final audit.
+- TVmaze responses for browsing, search and detail pages are not cached, so
+  revisiting a page calls the API again. Only shows saved to a watchlist are
+  stored.
 - No automated tests. The production bundle is a single ~200 kB (gzip) chunk;
   code-splitting was not attempted.
 - AI assistance: GitHub Copilot assisted with code development and the first
